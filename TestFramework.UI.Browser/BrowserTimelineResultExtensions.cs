@@ -26,7 +26,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The session picture.</returns>
-    public static ValueHandle<UiSessionPicture> UiSession(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<UiSessionPicture> UiSession(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(app);
@@ -40,7 +40,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The address.</returns>
-    public static ValueHandle<string> UiUrl(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<string> UiUrl(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -53,7 +53,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The title.</returns>
-    public static ValueHandle<string> UiTitle(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<string> UiTitle(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -67,7 +67,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The entries, oldest first.</returns>
-    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiTrace(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiTrace(this IRunView run, WebAppIdentifier app)
         => run.UiTrace(app, null);
 
     /// <summary>
@@ -77,7 +77,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="app">The application.</param>
     /// <param name="stepLabel">A step to narrow to, or null for the whole session.</param>
     /// <returns>The entries, oldest first.</returns>
-    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiTrace(this TimelineRun run, WebAppIdentifier app, string? stepLabel)
+    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiTrace(this IRunView run, WebAppIdentifier app, string? stepLabel)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -99,7 +99,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The loose matches.</returns>
-    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiLooseMatches(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiLooseMatches(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -117,7 +117,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The script actions, in the order they ran.</returns>
-    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiScripts(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<IReadOnlyList<UiSessionEntry>> UiScripts(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -138,7 +138,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The channel name, for example <c>RoleLoose</c>, or null.</returns>
-    public static ValueHandle<string?> UiWeakestMatch(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<string?> UiWeakestMatch(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -152,7 +152,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="app">The application.</param>
     /// <param name="name">The name the screenshot was taken under.</param>
     /// <returns>The path, or null when no screenshot of that name was taken.</returns>
-    public static ValueHandle<string?> UiScreenshot(this TimelineRun run, WebAppIdentifier app, string name)
+    public static ValueHandle<string?> UiScreenshot(this IRunView run, WebAppIdentifier app, string name)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -171,7 +171,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="app">The application.</param>
     /// <returns>The console errors and page exceptions.</returns>
-    public static ValueHandle<IReadOnlyList<string>> UiConsoleErrors(this TimelineRun run, WebAppIdentifier app)
+    public static ValueHandle<IReadOnlyList<string>> UiConsoleErrors(this IRunView run, WebAppIdentifier app)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -202,7 +202,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="label">The comparison step's label.</param>
     /// <returns>The differences, empty when the page matched.</returns>
-    public static ValueHandle<IReadOnlyList<string>> UiDifferences(this TimelineRun run, string label)
+    public static ValueHandle<IReadOnlyList<string>> UiDifferences(this IRunView run, string label)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -217,7 +217,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="label">The comparison step's label.</param>
     /// <returns>The rendered structure or table.</returns>
-    public static ValueHandle<string> UiActualStructure(this TimelineRun run, string label)
+    public static ValueHandle<string> UiActualStructure(this IRunView run, string label)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -236,7 +236,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="label">The table step's label.</param>
     /// <returns>The rows.</returns>
-    public static ValueHandle<IReadOnlyList<IReadOnlyDictionary<string, string>>> UiTable(this TimelineRun run, string label)
+    public static ValueHandle<IReadOnlyList<IReadOnlyDictionary<string, string>>> UiTable(this IRunView run, string label)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -252,7 +252,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="label">The table step's label.</param>
     /// <param name="column">The column's header text.</param>
     /// <returns>The column's values, top to bottom.</returns>
-    public static ValueHandle<IReadOnlyList<string>> UiColumn(this TimelineRun run, string label, string column)
+    public static ValueHandle<IReadOnlyList<string>> UiColumn(this IRunView run, string label, string column)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentException.ThrowIfNullOrWhiteSpace(column);
@@ -272,7 +272,7 @@ public static class BrowserTimelineResultExtensions
     /// <param name="run">The finished run.</param>
     /// <param name="label">The capture step's label.</param>
     /// <returns>The recorded structure.</returns>
-    public static ValueHandle<string> UiCapturedStructure(this TimelineRun run, string label)
+    public static ValueHandle<string> UiCapturedStructure(this IRunView run, string label)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -323,13 +323,13 @@ public static class BrowserTimelineResultExtensions
                 $"The step is not a structure capture. It produced {Describe(handle.LastResult.Result)}.");
     }
 
-    private static TResult Result<TResult>(TimelineRun run, string label, string what)
+    private static TResult Result<TResult>(IRunView run, string label, string what)
         where TResult : class
         => run.Step(label).LastResult.Result as TResult
             ?? throw new FrameworkConfigurationException(
                 $"The step '{label}' is not {what}. It produced {Describe(run.Step(label).LastResult.Result)}.");
 
-    private static UiSessionPicture SessionOf(TimelineRun run, WebAppIdentifier app)
+    private static UiSessionPicture SessionOf(IRunView run, WebAppIdentifier app)
     {
         string identifier = UiSessionVariable.For(app);
 
