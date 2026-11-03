@@ -36,10 +36,10 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Page("shop").CheckLayout(CheckoutLayout)).Label("layout")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiDifferences("layout").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiDifferences("layout").Should().HaveNoItems();
+        });
     }
 
     [BrowserFact]
@@ -54,9 +54,7 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .AndNoHorizontalScroll())).Label("layout")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 
     [BrowserFact]
@@ -70,17 +68,19 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Above(Target.Button("Place order"), Target.Field("Email")))).Label("upside-down")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiLayoutMismatchException failure = Assert.IsType<UiLayoutMismatchException>(
+                run.Step("upside-down").LastResult.Exception);
 
-        UiLayoutMismatchException failure = Assert.IsType<UiLayoutMismatchException>(
-            run.Step("upside-down").LastResult.Exception);
+            Assert.Contains("expected button 'Place order' above field 'Email'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("button 'Place order' is at (", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("field 'Email' is at (", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("retried until the page settled", failure.Message, StringComparison.Ordinal);
 
-        Assert.Contains("expected button 'Place order' above field 'Email'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("button 'Place order' is at (", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("field 'Email' is at (", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("retried until the page settled", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -93,12 +93,14 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(8)).Label("nobody-home")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiLayoutMismatchException failure = Assert.IsType<UiLayoutMismatchException>(
+                run.Step("nobody-home").LastResult.Exception);
 
-        UiLayoutMismatchException failure = Assert.IsType<UiLayoutMismatchException>(
-            run.Step("nobody-home").LastResult.Exception);
-
-        Assert.Contains("button 'No Such Button' is not on the page", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("button 'No Such Button' is not on the page", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -109,18 +111,17 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Page("shop").CaptureLayout(Target.Section("Orders All"), "orderGeometry")).Label("capture")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // An ordinary variable, positions relative to the scope and snapped to the grid: the page moving
+            // as a whole is not drift, and neither is a rounding pixel.
+            run.Variable<string>("orderGeometry").Should().Exist().Contain("app-order-row");
+            run.Variable<string>("orderGeometry").Should().Match(
+                static value => value is not null && value.StartsWith("app-order-list (0, 0", StringComparison.Ordinal),
+                "coordinates relative to the scope itself");
 
-        run.EnsureRanToCompletion();
-
-        // An ordinary variable, positions relative to the scope and snapped to the grid: the page moving
-        // as a whole is not drift, and neither is a rounding pixel.
-        run.Variable<string>("orderGeometry").Should().Exist().Contain("app-order-row");
-        run.Variable<string>("orderGeometry").Should().Match(
-            static value => value is not null && value.StartsWith("app-order-list (0, 0", StringComparison.Ordinal),
-            "coordinates relative to the scope itself");
-
-        output.WriteLine(run.Step("capture").UiCapture().Structure);
+            output.WriteLine(run.Step("capture").UiCapture().Structure);
+        });
     }
 
     [BrowserFact]
@@ -134,14 +135,13 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("read")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The one style property this suite genuinely requires: nothing a test reads may be
-        // text-transformed, because innerText is the RENDERED text and "PLACE ORDER" is not
-        // "Place order". The read is the requirement's own enforcement.
-        run.Variable<string>("transform").Should().Be("none");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The one style property this suite genuinely requires: nothing a test reads may be
+            // text-transformed, because innerText is the RENDERED text and "PLACE ORDER" is not
+            // "Place order". The read is the requirement's own enforcement.
+            run.Variable<string>("transform").Should().Be("none");
+        });
     }
 
     [BrowserFact]
@@ -155,12 +155,14 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("typo")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("typo").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("typo").LastResult.Exception);
-
-        Assert.Contains("no value for 'background-colr'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("'background-color'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("no value for 'background-colr'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("'background-color'", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -189,17 +191,16 @@ public class LayoutTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("entry-visible")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // First-party means first-party: the scroll verbs are trace entries of their own kind, and the
-        // script audit stays empty - a suite holding UiScripts at zero keeps that grip.
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "ScrollToBottom")
-                && entries.Any(entry => entry.Action == "ScrollToTop")
-                && entries.Any(entry => entry.Action == "ScrollTo"),
-            "all three scroll verbs in the trace");
-        run.UiScripts("shop").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // First-party means first-party: the scroll verbs are trace entries of their own kind, and the
+            // script audit stays empty - a suite holding UiScripts at zero keeps that grip.
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "ScrollToBottom")
+                    && entries.Any(entry => entry.Action == "ScrollToTop")
+                    && entries.Any(entry => entry.Action == "ScrollTo"),
+                "all three scroll verbs in the trace");
+            run.UiScripts("shop").Should().HaveNoItems();
+        });
     }
 }

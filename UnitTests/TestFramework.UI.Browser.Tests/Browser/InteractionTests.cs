@@ -35,13 +35,12 @@ public class InteractionTests(SampleAppFixture fixture, ITestOutputHelper output
                 .Label("hover-cycle")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "MouseAway"),
-            "the pointer's departure as a trace entry of its own");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "MouseAway"),
+                "the pointer's departure as a trace entry of its own");
+        });
     }
 
     [BrowserFact]
@@ -57,16 +56,15 @@ public class InteractionTests(SampleAppFixture fixture, ITestOutputHelper output
                 .Label("mouse-buttons")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // First-party means auditable like everything else - and never a script.
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "DoubleClick")
-                && entries.Any(entry => entry.Action == "RightClick"),
-            "both buttons in the trace");
-        run.UiScripts("shop").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // First-party means auditable like everything else - and never a script.
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "DoubleClick")
+                    && entries.Any(entry => entry.Action == "RightClick"),
+                "both buttons in the trace");
+            run.UiScripts("shop").Should().HaveNoItems();
+        });
     }
 
     [BrowserFact]
@@ -82,14 +80,13 @@ public class InteractionTests(SampleAppFixture fixture, ITestOutputHelper output
                 .Label("drag")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry =>
-                entry.Action == "Drag" && entry.Detail is { } detail && detail.Contains("drop-zone", StringComparison.Ordinal)),
-            "the drag names its destination");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry =>
+                    entry.Action == "Drag" && entry.Detail is { } detail && detail.Contains("drop-zone", StringComparison.Ordinal)),
+                "the drag names its destination");
+        });
     }
 
     [BrowserFact]
@@ -110,14 +107,13 @@ public class InteractionTests(SampleAppFixture fixture, ITestOutputHelper output
                 .Label("keyboard")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "Type")
-                && entries.Any(entry => entry.Action == "Press"),
-            "typing and the targeted chord in the trace");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "Type")
+                    && entries.Any(entry => entry.Action == "Press"),
+                "typing and the targeted chord in the trace");
+        });
     }
 
     [Fact]

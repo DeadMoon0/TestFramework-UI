@@ -38,14 +38,13 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("save")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // And the run says out loud that it had to reach for it, so a suite can hold the line if it wants
-        // every match to be exact.
-        run.UiLooseMatches("shop").Should().HaveItems();
-        run.UiWeakestMatch("shop").Should().Contain("Loose");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // And the run says out loud that it had to reach for it, so a suite can hold the line if it wants
+            // every match to be exact.
+            run.UiLooseMatches("shop").Should().HaveItems();
+            run.UiWeakestMatch("shop").Should().Contain("Loose");
+        });
     }
 
     [BrowserFact]
@@ -61,10 +60,10 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("save")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiLooseMatches("shop").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiLooseMatches("shop").Should().HaveNoItems();
+        });
     }
 
     [BrowserFact]
@@ -74,21 +73,23 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Session("shop").Navigate("/ambiguous").Click("Delete")).Label("delete")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("delete").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("delete").LastResult.Exception);
+            Assert.IsType<UiAmbiguousTargetException>(failure.InnerException);
 
-        Assert.IsType<UiAmbiguousTargetException>(failure.InnerException);
+            // Every candidate is named by the section it lives in, and each dial that would resolve it is
+            // spelled out as the line to write. A reader fixes this without opening the page.
+            Assert.Contains("matches 3 elements", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Saved cards", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Addresses", failure.Message, StringComparison.Ordinal);
+            Assert.Contains(".InSection(\"Saved cards\")", failure.Message, StringComparison.Ordinal);
+            Assert.Contains(".First()", failure.Message, StringComparison.Ordinal);
 
-        // Every candidate is named by the section it lives in, and each dial that would resolve it is
-        // spelled out as the line to write. A reader fixes this without opening the page.
-        Assert.Contains("matches 3 elements", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("Saved cards", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("Addresses", failure.Message, StringComparison.Ordinal);
-        Assert.Contains(".InSection(\"Saved cards\")", failure.Message, StringComparison.Ordinal);
-        Assert.Contains(".First()", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -103,9 +104,7 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("delete")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 
     [BrowserFact]
@@ -120,16 +119,15 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("delete")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiTrace("shop-lenient").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "Click" && entry.CandidateCount == 3),
+                "a click that chose among three candidates");
 
-        run.EnsureRanToCompletion();
-
-        run.UiTrace("shop-lenient").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "Click" && entry.CandidateCount == 3),
-            "a click that chose among three candidates");
-
-        // And the choice counts as loose, so an audit can still refuse it.
-        run.UiLooseMatches("shop-lenient").Should().HaveItems();
+            // And the choice counts as loose, so an audit can still refuse it.
+            run.UiLooseMatches("shop-lenient").Should().HaveItems();
+        });
     }
 
     [BrowserFact]
@@ -146,18 +144,20 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("report")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            Exception? failure = run.Step("report").LastResult.Exception;
 
-        Exception? failure = run.Step("report").LastResult.Exception;
+            Assert.NotNull(failure);
+            Assert.Contains("error(s) while this step ran", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("may be broken rather than the test", failure.Message, StringComparison.Ordinal);
 
-        Assert.NotNull(failure);
-        Assert.Contains("error(s) while this step ran", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("may be broken rather than the test", failure.Message, StringComparison.Ordinal);
+            // The application's own complaint is in the session too, not only in the message.
+            run.UiConsoleErrors("shop").Should().HaveItems();
 
-        // The application's own complaint is in the session too, not only in the message.
-        run.UiConsoleErrors("shop").Should().HaveItems();
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -170,34 +170,36 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("nonsense")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("nonsense").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("nonsense").LastResult.Exception);
+            // In the run's own output rather than a folder of this package's own. The evidence used to go
+            // somewhere named after a timestamp and a fresh identifier, which shared no key with the run
+            // that produced it — so nothing could find it afterwards.
+            string[] widgets = Directory.Exists(RunOutput.Root)
+                ? Directory.GetFiles(RunOutput.Root, "nonsense-shop*", SearchOption.AllDirectories)
+                : [];
 
-        // In the run's own output rather than a folder of this package's own. The evidence used to go
-        // somewhere named after a timestamp and a fresh identifier, which shared no key with the run
-        // that produced it — so nothing could find it afterwards.
-        string[] widgets = Directory.Exists(RunOutput.Root)
-            ? Directory.GetFiles(RunOutput.Root, "nonsense-shop*", SearchOption.AllDirectories)
-            : [];
+            Assert.NotEmpty(widgets);
+            Assert.All(widgets, path => Assert.Equal("widgets", Path.GetFileName(Path.GetDirectoryName(path))));
 
-        Assert.NotEmpty(widgets);
-        Assert.All(widgets, path => Assert.Equal("widgets", Path.GetFileName(Path.GetDirectoryName(path))));
+            // Attachable to a ticket as it is: what it looked like, what the markup was, what the run had
+            // done, and what the page complained about.
+            string[] names = [.. widgets.Select(Path.GetFileName)!];
 
-        // Attachable to a ticket as it is: what it looked like, what the markup was, what the run had
-        // done, and what the page complained about.
-        string[] names = [.. widgets.Select(Path.GetFileName)!];
+            Assert.Contains("nonsense-shop.png", names);
+            Assert.Contains("nonsense-shop-page.html", names);
+            Assert.Contains("nonsense-shop-session.json", names);
 
-        Assert.Contains("nonsense-shop.png", names);
-        Assert.Contains("nonsense-shop-page.html", names);
-        Assert.Contains("nonsense-shop-session.json", names);
+            // And the message says what the page does offer instead of what was asked for, and where the
+            // evidence went.
+            Assert.Contains("The page does offer", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("recorded with the run", failure.Message, StringComparison.Ordinal);
 
-        // And the message says what the page does offer instead of what was asked for, and where the
-        // evidence went.
-        Assert.Contains("The page does offer", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("recorded with the run", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -211,8 +213,7 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("add")
             .Build();
 
-        TimelineRun first = await addToCart.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-        first.EnsureRanToCompletion();
+        await addToCart.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
 
         // The cart is kept in the browser's own storage, so a second run inheriting the first one's context
         // would start with an item in it.
@@ -223,8 +224,6 @@ public class ResilienceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("visit")
             .Build();
 
-        TimelineRun second = await freshVisit.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        second.EnsureRanToCompletion();
+        await freshVisit.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 }

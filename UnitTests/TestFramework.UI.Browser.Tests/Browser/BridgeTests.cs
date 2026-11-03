@@ -47,10 +47,10 @@ public class BridgeTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("browse")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(services, output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiUrl("shop-bridged").Should().Contain("/app/products");
+        await timeline.SetupRun(services, output.WriteLine).RunAsync(run =>
+        {
+            run.UiUrl("shop-bridged").Should().Contain("/app/products");
+        });
     }
 
     [BrowserFact]
@@ -74,9 +74,7 @@ public class BridgeTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("browse")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(services, output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(services, output.WriteLine).RunAsync();
     }
 
     [BrowserFact]
@@ -104,12 +102,11 @@ public class BridgeTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("browser-orders")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(services, output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        run.ApiStatus("api-orders").Should().Be(HttpStatusCode.OK);
-        run.ApiBody("api-orders").Should().Contain("Anvil");
+        await timeline.SetupRun(services, output.WriteLine).RunAsync(run =>
+        {
+            run.ApiStatus("api-orders").Should().Be(HttpStatusCode.OK);
+            run.ApiBody("api-orders").Should().Contain("Anvil");
+        });
     }
 
     /// <summary>

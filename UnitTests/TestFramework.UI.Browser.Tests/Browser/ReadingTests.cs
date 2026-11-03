@@ -37,21 +37,20 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("form")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // A field's value, not its text - the text of an input is empty however much was typed.
+            run.Variable<string>("email").Should().Be("showroom@example.test");
 
-        run.EnsureRanToCompletion();
+            // A tick is a bool, not the string "true".
+            run.Variable<bool>("accepted").Should().Be(true);
 
-        // A field's value, not its text - the text of an input is empty however much was typed.
-        run.Variable<string>("email").Should().Be("showroom@example.test");
+            // Both list controls answer with what a person sees, whichever way they are built.
+            run.Variable<string>("shipping").Should().Be("Express");
+            run.Variable<string>("country").Should().Be("Austria");
 
-        // A tick is a bool, not the string "true".
-        run.Variable<bool>("accepted").Should().Be(true);
-
-        // Both list controls answer with what a person sees, whichever way they are built.
-        run.Variable<string>("shipping").Should().Be("Express");
-        run.Variable<string>("country").Should().Be("Austria");
-
-        run.Variable<string>("where").Should().Contain("/checkout");
+            run.Variable<string>("where").Should().Contain("/checkout");
+        });
     }
 
     [BrowserFact]
@@ -67,14 +66,13 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("orders")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The page and its own attribute agree - and the count is an int, so this comparison is numeric.
-        run.Variable<int>("rows").Should().Be(2);
-        run.Variable<int>("invoices").Should().Be(0);
-        run.Variable<string>("declared").Should().Be("2");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The page and its own attribute agree - and the count is an int, so this comparison is numeric.
+            run.Variable<int>("rows").Should().Be(2);
+            run.Variable<int>("invoices").Should().Be(0);
+            run.Variable<string>("declared").Should().Be("2");
+        });
     }
 
     [BrowserFact]
@@ -89,13 +87,12 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("cart")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The raw stored string: whether it is JSON and what its culture is are the application's
-        // business, and a test that cares parses it with a Transform of its own.
-        run.Variable<string>("storedCart").Should().Contain("Anvil");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The raw stored string: whether it is JSON and what its culture is are the application's
+            // business, and a test that cares parses it with a Transform of its own.
+            run.Variable<string>("storedCart").Should().Contain("Anvil");
+        });
     }
 
     [BrowserFact]
@@ -109,10 +106,10 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("landed")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.Variable<string>("shipping").Should().Be("express");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.Variable<string>("shipping").Should().Be("express");
+        });
     }
 
     [BrowserFact]
@@ -127,12 +124,14 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("read")
             .Build();
 
-        TimelineRun run = await attributes.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await attributes.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("read").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("read").LastResult.Exception);
-
-        Assert.Contains("no attribute 'data-nope'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("'data-count'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("no attribute 'data-nope'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("'data-count'", failure.Message, StringComparison.Ordinal);
+        });
 
         Timeline parameters = Timeline.Create()
             .Trigger(BrowserExt.Session("shop")
@@ -142,11 +141,14 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("read")
             .Build();
 
-        run = await parameters.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-        failure = Assert.IsType<UiActionFailedException>(run.Step("read").LastResult.Exception);
+        await parameters.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("read").LastResult.Exception);
 
-        Assert.Contains("no query parameter 'nope'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("'total'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("no query parameter 'nope'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("'total'", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -162,18 +164,20 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("typo")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("typo").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("typo").LastResult.Exception);
+            Assert.DoesNotContain("Object reference", failure.Message, StringComparison.Ordinal);
 
-        Assert.DoesNotContain("Object reference", failure.Message, StringComparison.Ordinal);
+            // The fields the page does offer, read off the role channels - including the placeholder-only
+            // one, whose accessible name is its placeholder.
+            Assert.Contains("Email", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Street", failure.Message, StringComparison.Ordinal);
 
-        // The fields the page does offer, read off the role channels - including the placeholder-only
-        // one, whose accessible name is its placeholder.
-        Assert.Contains("Email", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("Street", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -188,14 +192,16 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("wrong-verb")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("wrong-verb").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("wrong-verb").LastResult.Exception);
+            Assert.Contains("not a native <select>", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Choose(", failure.Message, StringComparison.Ordinal);
 
-        Assert.Contains("not a native <select>", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("Choose(", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -208,15 +214,17 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("choose")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("choose").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("choose").LastResult.Exception);
+            Assert.Contains("no option 'France'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("'Germany'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("'Austria'", failure.Message, StringComparison.Ordinal);
 
-        Assert.Contains("no option 'France'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("'Germany'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("'Austria'", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -232,11 +240,10 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("read")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        run.Variable<string>("visited").Should().Be("yes");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.Variable<string>("visited").Should().Be("yes");
+        });
     }
 
     [BrowserFact]
@@ -252,15 +259,15 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("read")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            Assert.True(run.VariableStore.IsSecret("visited"));
+            run.Variable<string>("visited").Should().Be("yes");
 
-        run.EnsureRanToCompletion();
-        Assert.True(run.VariableStore.IsSecret("visited"));
-        run.Variable<string>("visited").Should().Be("yes");
-
-        TestFramework.Core.Exceptions.ValueAssertionException failure = Assert.Throws<TestFramework.Core.Exceptions.ValueAssertionException>(
-            () => run.Variable<string>("visited").Should().Be("no"));
-        Assert.DoesNotContain("yes", failure.Message, StringComparison.Ordinal);
+            TestFramework.Core.Exceptions.ValueAssertionException failure = Assert.Throws<TestFramework.Core.Exceptions.ValueAssertionException>(
+                () => run.Variable<string>("visited").Should().Be("no"));
+            Assert.DoesNotContain("yes", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -274,13 +281,15 @@ public class ReadingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("read")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("read").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("read").LastResult.Exception);
+            Assert.Contains("no cookie 'session-token'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("'changelog-visited'", failure.Message, StringComparison.Ordinal);
 
-        Assert.Contains("no cookie 'session-token'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("'changelog-visited'", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 }

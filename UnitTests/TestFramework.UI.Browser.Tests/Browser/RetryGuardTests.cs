@@ -47,8 +47,6 @@ public class RetryGuardTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithRetry(2, CalcDelays.None).Label("safe")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 }

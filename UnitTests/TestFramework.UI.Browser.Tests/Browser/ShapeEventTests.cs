@@ -47,14 +47,13 @@ public class ShapeEventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(10)).Label("list-built")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The wait is part of the session story, like every other wait.
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "WaitStructure"),
-            "a recorded structure wait");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The wait is part of the session story, like every other wait.
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "WaitStructure"),
+                "a recorded structure wait");
+        });
     }
 
     [BrowserFact]
@@ -77,12 +76,11 @@ public class ShapeEventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(10)).Label("all-rows")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        UiWaitResultContext waited = Assert.IsType<UiWaitResultContext>(run.Step("all-rows").LastResult.Result);
-        Assert.Contains("expected 3 row(s)", waited.Waited, StringComparison.Ordinal);
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            UiWaitResultContext waited = Assert.IsType<UiWaitResultContext>(run.Step("all-rows").LastResult.Result);
+            Assert.Contains("expected 3 row(s)", waited.Waited, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -99,17 +97,19 @@ public class ShapeEventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(3)).Label("hopeless")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            TimeoutException failure = Assert.IsType<TimeoutException>(run.Step("hopeless").LastResult.Exception);
 
-        TimeoutException failure = Assert.IsType<TimeoutException>(run.Step("hopeless").LastResult.Exception);
+            // The last look, difference by difference - a wait that never matched ends as readably as a
+            // comparison that failed, including the expectation the page would have satisfied.
+            Assert.Contains("row 1, column 'Qty'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("expected is '7', found '1'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("ExpectedTable.WithHeader", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("recorded with the run", failure.Message, StringComparison.Ordinal);
 
-        // The last look, difference by difference - a wait that never matched ends as readably as a
-        // comparison that failed, including the expectation the page would have satisfied.
-        Assert.Contains("row 1, column 'Qty'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("expected is '7', found '1'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("ExpectedTable.WithHeader", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("recorded with the run", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 }

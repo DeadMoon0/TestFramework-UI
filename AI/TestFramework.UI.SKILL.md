@@ -38,7 +38,7 @@
 <best_practices>
     Address elements by their words: Click("Add Anvil to cart"), Fill("Email", ...). Reach for Target.* kinds when the words are ambiguous, and Target.TestId/Css only when nothing user-facing identifies the element.
     Assert run.UiLooseMatches(app).Should().HaveNoItems() in suites that want to be strict; leave it off while a page is being reworked, and the trace still shows every reach.
-    Keep assertions in-house: run.UiUrl/UiTitle/UiTrace/UiSession/UiScreenshot/UiConsoleErrors, run.UiTable/UiColumn/UiDifferences, run.Variable&lt;T&gt;(...) - all ValueHandle-based, signalled to the debugging UI.
+    Keep assertions in-house and inside the RunAsync(run => ...) callback: run.UiUrl/UiTitle/UiTrace/UiSession/UiScreenshot/UiConsoleErrors, run.UiTable/UiColumn/UiDifferences, run.Variable&lt;T&gt;(...) - all ValueHandle-based, signalled to the debugging UI.
     Use Expect inside a flow for "the page caught up with me", Events between steps for "another actor got the page here", and never a sleep anywhere.
     Give every step a Name; the session picture, the widget file names and the assertions all key on it.
     Prefer Choose over Select; it drives native lists and comboboxes alike and matches by what a person sees.

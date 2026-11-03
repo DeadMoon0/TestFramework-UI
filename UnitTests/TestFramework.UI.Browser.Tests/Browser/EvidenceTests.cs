@@ -32,11 +32,10 @@ public class EvidenceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("browse")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        Assert.Contains("the-catalogue.png", WidgetNames());
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            Assert.Contains("the-catalogue.png", WidgetNames());
+        });
     }
 
     [BrowserFact]
@@ -53,11 +52,10 @@ public class EvidenceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("quiet")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        Assert.Equal(before.Length, WidgetNames().Length);
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            Assert.Equal(before.Length, WidgetNames().Length);
+        });
     }
 
     [BrowserFact]
@@ -72,14 +70,13 @@ public class EvidenceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("watched")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            string[] names = WidgetNames();
 
-        run.EnsureRanToCompletion();
-
-        string[] names = WidgetNames();
-
-        Assert.Contains(names, name => name.StartsWith("01-", StringComparison.Ordinal));
-        Assert.Contains(names, name => name.StartsWith("02-", StringComparison.Ordinal));
+            Assert.Contains(names, name => name.StartsWith("01-", StringComparison.Ordinal));
+            Assert.Contains(names, name => name.StartsWith("02-", StringComparison.Ordinal));
+        });
     }
 
     /// <summary>Every widget any run in this output has written, by file name.</summary>

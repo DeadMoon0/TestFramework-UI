@@ -34,14 +34,13 @@ public class ScriptingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("seeded")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The hatch was used once, and the session story says so - tolerance that hides itself is how a
-        // suite drifts.
-        run.UiScripts("shop").Should().HaveCount(1);
-        run.UiScripts("shop").Select(static scripts => scripts[0].Detail).Should().Contain("seed the cart");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The hatch was used once, and the session story says so - tolerance that hides itself is how a
+            // suite drifts.
+            run.UiScripts("shop").Should().HaveCount(1);
+            run.UiScripts("shop").Select(static scripts => scripts[0].Detail).Should().Contain("seed the cart");
+        });
     }
 
     [BrowserFact]
@@ -59,14 +58,13 @@ public class ScriptingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("measured")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.Variable<string>("title").Should().Be("SampleApp");
 
-        run.EnsureRanToCompletion();
-
-        run.Variable<string>("title").Should().Be("SampleApp");
-
-        // The element script ran on the element the SAME resolution found - a header row plus two orders.
-        run.Variable<int>("rows").Should().Be(3);
+            // The element script ran on the element the SAME resolution found - a header row plus two orders.
+            run.Variable<int>("rows").Should().Be(3);
+        });
     }
 
     [BrowserFact]
@@ -79,15 +77,17 @@ public class ScriptingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("explodes")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("explodes").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("explodes").LastResult.Exception);
+            // Both halves of the diagnosis: which script, and what the page itself said.
+            Assert.Contains("the exploder", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("boom from the page", failure.Message, StringComparison.Ordinal);
 
-        // Both halves of the diagnosis: which script, and what the page itself said.
-        Assert.Contains("the exploder", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("boom from the page", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -101,12 +101,14 @@ public class ScriptingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("empty-handed")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("empty-handed").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("empty-handed").LastResult.Exception);
-
-        Assert.Contains("returned nothing", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("without a return returns undefined", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("returned nothing", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("without a return returns undefined", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -119,13 +121,15 @@ public class ScriptingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("mistyped")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("mistyped").LastResult.Exception);
 
-        UiActionFailedException failure = Assert.IsType<UiActionFailedException>(run.Step("mistyped").LastResult.Exception);
-
-        // The raw JSON that came back, quotes and all - what the page said, not a paraphrase.
-        Assert.Contains("\"not a number\"", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("Int32", failure.Message, StringComparison.Ordinal);
+            // The raw JSON that came back, quotes and all - what the page said, not a paraphrase.
+            Assert.Contains("\"not a number\"", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Int32", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -139,11 +143,10 @@ public class ScriptingTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("plain")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The audit in the direction that matters most: this test spoke only in what a person could do.
-        run.UiScripts("shop").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The audit in the direction that matters most: this test spoke only in what a person could do.
+            run.UiScripts("shop").Should().HaveNoItems();
+        });
     }
 }

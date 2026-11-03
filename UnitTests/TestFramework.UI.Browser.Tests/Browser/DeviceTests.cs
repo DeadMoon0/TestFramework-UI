@@ -40,13 +40,12 @@ public class DeviceTests(SampleAppFixture fixture, ITestOutputHelper output)
         // unchanged - the timeline below is built by one method, and the device is the only difference.
         foreach ((string app, int perceivableMenus) in new[] { ("shop", 0), ("shop-mobile", 1) })
         {
-            TimelineRun run = await CatalogueTimeline(app).SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-            run.EnsureRanToCompletion();
-
-            // Below the breakpoint the Menu button exists; above it, display:none takes it out of the
-            // accessibility tree, so the desktop run cannot perceive it any more than a person could.
-            run.Variable<int>("menus").Should().Be(perceivableMenus);
+            await CatalogueTimeline(app).SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+            {
+                // Below the breakpoint the Menu button exists; above it, display:none takes it out of the
+                // accessibility tree, so the desktop run cannot perceive it any more than a person could.
+                run.Variable<int>("menus").Should().Be(perceivableMenus);
+            });
         }
     }
 
@@ -63,8 +62,7 @@ public class DeviceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("via-menu")
             .Build();
 
-        TimelineRun phoneRun = await phone.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-        phoneRun.EnsureRanToCompletion();
+        await phone.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
 
         // The desktop's way: the links are simply there.
         Timeline desktop = Timeline.Create()
@@ -74,8 +72,7 @@ public class DeviceTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .Label("directly")
             .Build();
 
-        TimelineRun desktopRun = await desktop.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-        desktopRun.EnsureRanToCompletion();
+        await desktop.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 
     [BrowserFact]
@@ -85,14 +82,16 @@ public class DeviceTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Session("shop").Navigate("/responsive")).Label("open")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(device: "Atari 2600"), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(device: "Atari 2600"), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            // A raw ArgumentException, deliberately: the session never came to be, so there is no flow
+            // context and no page to photograph - wrapping it would only add words around the real answer.
+            ArgumentException failure = Assert.IsType<ArgumentException>(run.Step("open").LastResult.Exception);
 
-        // A raw ArgumentException, deliberately: the session never came to be, so there is no flow
-        // context and no page to photograph - wrapping it would only add words around the real answer.
-        ArgumentException failure = Assert.IsType<ArgumentException>(run.Step("open").LastResult.Exception);
-
-        Assert.Contains("Unknown device 'Atari 2600'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("Desktop 1080p", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("iPhone 14", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Unknown device 'Atari 2600'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("Desktop 1080p", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("iPhone 14", failure.Message, StringComparison.Ordinal);
+        });
     }
 }

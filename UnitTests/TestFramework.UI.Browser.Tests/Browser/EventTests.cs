@@ -31,20 +31,19 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Session("shop").Click("Export all").Expect("Export started")).Label("export")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The wait's result says what it cost: the button appears after 1.8s, so the wait really waited
+            // and really polled.
+            UiWaitResultContext waited = Assert.IsType<UiWaitResultContext>(run.Step("actions-ready").LastResult.Result);
+            Assert.True(waited.WaitedForMs > 500, $"waited {waited.WaitedForMs}ms - the page offers the button only after 1.8s");
+            Assert.True(waited.Polls > 1, $"{waited.Polls} poll(s) - a real wait polls more than once");
 
-        run.EnsureRanToCompletion();
-
-        // The wait's result says what it cost: the button appears after 1.8s, so the wait really waited
-        // and really polled.
-        UiWaitResultContext waited = Assert.IsType<UiWaitResultContext>(run.Step("actions-ready").LastResult.Result);
-        Assert.True(waited.WaitedForMs > 500, $"waited {waited.WaitedForMs}ms - the page offers the button only after 1.8s");
-        Assert.True(waited.Polls > 1, $"{waited.Polls} poll(s) - a real wait polls more than once");
-
-        // And it is part of the session story, between the steps it stood between.
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "WaitVisible"),
-            "a recorded wait");
+            // And it is part of the session story, between the steps it stood between.
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "WaitVisible"),
+                "a recorded wait");
+        });
     }
 
     [BrowserFact]
@@ -56,13 +55,12 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(10)).Label("banner-gone")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // The banner drops at 2.4s; a single early check would have seen it still there.
-        UiWaitResultContext waited = Assert.IsType<UiWaitResultContext>(run.Step("banner-gone").LastResult.Result);
-        Assert.True(waited.Polls > 1, $"{waited.Polls} poll(s) - the banner was still there on the first look");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // The banner drops at 2.4s; a single early check would have seen it still there.
+            UiWaitResultContext waited = Assert.IsType<UiWaitResultContext>(run.Step("banner-gone").LastResult.Result);
+            Assert.True(waited.Polls > 1, $"{waited.Polls} poll(s) - the banner was still there on the first look");
+        });
     }
 
     [BrowserFact]
@@ -76,9 +74,7 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(5)).Label("nothing-there")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 
     [BrowserFact]
@@ -95,10 +91,10 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Session("shop").Expect("Thank you")).Label("confirmed")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiUrl("shop").Should().Contain("/confirmation");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiUrl("shop").Should().Contain("/confirmation");
+        });
     }
 
     [BrowserFact]
@@ -114,12 +110,11 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(10)).Label("data-loaded")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // A script wait is still a script - the audit sees it like any other use of the hatch.
-        run.UiScripts("shop").Should().HaveCount(1);
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // A script wait is still a script - the audit sees it like any other use of the hatch.
+            run.UiScripts("shop").Should().HaveCount(1);
+        });
     }
 
     [BrowserFact]
@@ -133,13 +128,15 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(5)).Label("mistyped")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            Exception failure = Assert.IsType<FrameworkStateException>(run.Step("mistyped").LastResult.Exception);
 
-        Exception failure = Assert.IsType<FrameworkStateException>(run.Step("mistyped").LastResult.Exception);
-
-        // Immediately and with the fix - not as a timeout that blames the page.
-        Assert.Contains("needs a boolean", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("=== true", failure.Message, StringComparison.Ordinal);
+            // Immediately and with the fix - not as a timeout that blames the page.
+            Assert.Contains("needs a boolean", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("=== true", failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [BrowserFact]
@@ -151,18 +148,20 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(3)).Label("hopeless")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            // The event's own message, not the runner's generic one - which is the entire point of the event
+            // giving up slightly before its step timeout.
+            TimeoutException failure = Assert.IsType<TimeoutException>(run.Step("hopeless").LastResult.Exception);
 
-        // The event's own message, not the runner's generic one - which is the entire point of the event
-        // giving up slightly before its step timeout.
-        TimeoutException failure = Assert.IsType<TimeoutException>(run.Step("hopeless").LastResult.Exception);
+            Assert.Contains("'This Never Appears'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("never happened", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("/app/products", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("recorded with the run", failure.Message, StringComparison.Ordinal);
 
-        Assert.Contains("'This Never Appears'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("never happened", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("/app/products", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("recorded with the run", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -193,16 +192,15 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(10)).Label("banner-gone")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        // Every wait is part of the session story, under its own action name.
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "WaitAttributeChange")
-                && entries.Any(entry => entry.Action == "WaitAttribute")
-                && entries.Any(entry => entry.Action == "WaitHidden"),
-            "the attribute waits and the disappearance in the trace");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // Every wait is part of the session story, under its own action name.
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "WaitAttributeChange")
+                    && entries.Any(entry => entry.Action == "WaitAttribute")
+                    && entries.Any(entry => entry.Action == "WaitHidden"),
+                "the attribute waits and the disappearance in the trace");
+        });
     }
 
     [BrowserFact]
@@ -221,14 +219,16 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(3)).Label("never")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            TimeoutException failure = Assert.IsType<TimeoutException>(run.Step("never").LastResult.Exception);
 
-        TimeoutException failure = Assert.IsType<TimeoutException>(run.Step("never").LastResult.Exception);
+            Assert.Contains("'data-state'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("the attribute read 'ready'", failure.Message, StringComparison.Ordinal);
 
-        Assert.Contains("'data-state'", failure.Message, StringComparison.Ordinal);
-        Assert.Contains("the attribute read 'ready'", failure.Message, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -253,12 +253,11 @@ public class EventTests(SampleAppFixture fixture, ITestOutputHelper output)
                 .WithTimeout(TimeSpan.FromSeconds(10)).Label("all-three")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Count(entry => entry.Action == "WaitCount") == 2,
-            "both count waits in the trace");
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Count(entry => entry.Action == "WaitCount") == 2,
+                "both count waits in the trace");
+        });
     }
 }

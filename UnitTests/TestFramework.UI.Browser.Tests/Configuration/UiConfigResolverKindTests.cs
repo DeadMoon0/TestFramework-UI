@@ -40,14 +40,13 @@ public class UiConfigResolverKindTests(ITestOutputHelper output)
     {
         // The case the bridge got right, kept: naming a kind means that kind, whatever else answers to the
         // same identifier.
-        TimelineRun run = await Run(
+        await Run(
             new WebAppIdentifier("shop").BridgedTo(new EnvironmentRequirement("kind.b", "target")),
             ("kind.a", "target", "http://wrong/"),
-            ("kind.b", "target", "http://right/"));
-
-        run.EnsureRanToCompletion();
-
-        Assert.Equal("http://right/", run.VariableStore.GetVariable<string>("address"));
+            ("kind.b", "target", "http://right/")).RunAsync(run =>
+            {
+                Assert.Equal("http://right/", run.VariableStore.GetVariable<string>("address"));
+            });
     }
 
     [Fact]
@@ -55,11 +54,9 @@ public class UiConfigResolverKindTests(ITestOutputHelper output)
     {
         // Changed deliberately. The old gate fell back to whatever answered without a kind, which for a
         // browser meant opening some other resource that happened to share the name.
-        TimelineRun run = await Run(
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => Run(
             new WebAppIdentifier("shop").BridgedTo(new EnvironmentRequirement("kind.unknown", "target")),
-            ("kind.a", "target", "http://something-else/"));
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+            ("kind.a", "target", "http://something-else/")).RunAsync());
 
         Assert.Contains("shop", failure.ToString(), StringComparison.Ordinal);
     }
@@ -69,12 +66,10 @@ public class UiConfigResolverKindTests(ITestOutputHelper output)
     {
         // Also changed deliberately, and this is the one worth having: registration order decided before, so
         // which application a browser opened depended on the order two packages were registered in.
-        TimelineRun run = await Run(
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => Run(
             new WebAppIdentifier("shop"),
             ("kind.a", "shop", "http://first/"),
-            ("kind.b", "shop", "http://second/"));
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+            ("kind.b", "shop", "http://second/")).RunAsync());
 
         // Names both, so the fix is a rename or a kind rather than a guess.
         Assert.Contains("kind.a", failure.ToString(), StringComparison.Ordinal);
@@ -86,12 +81,10 @@ public class UiConfigResolverKindTests(ITestOutputHelper output)
     {
         // A declared foreign identifier that nothing answers is a configuration error, not a reason to
         // quietly try the application's own name instead. Unchanged.
-        TimelineRun run = await Run(
+        await Assert.ThrowsAsync<TimelineRunFailedException>(() => Run(
             new WebAppIdentifier("shop"),
             entry: new WebAppConfig { Browser = "chromium", BaseUrlFrom = "missing" },
-            published: ("kind.a", "shop", "http://own/"));
-
-        Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+            published: ("kind.a", "shop", "http://own/")).RunAsync());
     }
 
     [Fact]
@@ -99,23 +92,21 @@ public class UiConfigResolverKindTests(ITestOutputHelper output)
     {
         // The refusal used to be about the application's own BaseUrl - a fix that would then have been refused as a
         // second address. What is missing is on the other side of the bridge, and the message says so.
-        TimelineRun run = await Run(
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => Run(
             new WebAppIdentifier("shop"),
             entry: new WebAppConfig { Browser = "chromium", BaseUrlFrom = "storefront" },
-            published: ("kind.a", "shop", "http://own/"));
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+            published: ("kind.a", "shop", "http://own/")).RunAsync());
 
         Assert.Contains("takes its address from 'storefront', which has no BaseUrl", failure.ToString(), StringComparison.Ordinal);
     }
 
-    private Task<TimelineRun> Run(WebAppIdentifier identifier, params (string Kind, string Identifier, string BaseUrl)[] published)
+    private ITimelineRunBuilder Run(WebAppIdentifier identifier, params (string Kind, string Identifier, string BaseUrl)[] published)
         => Run(identifier, new WebAppConfig { Browser = "chromium" }, published);
 
-    private Task<TimelineRun> Run(WebAppIdentifier identifier, WebAppConfig entry, (string Kind, string Identifier, string BaseUrl) published)
+    private ITimelineRunBuilder Run(WebAppIdentifier identifier, WebAppConfig entry, (string Kind, string Identifier, string BaseUrl) published)
         => Run(identifier, entry, [published]);
 
-    private async Task<TimelineRun> Run(WebAppIdentifier identifier, WebAppConfig entry, (string Kind, string Identifier, string BaseUrl)[] published)
+    private ITimelineRunBuilder Run(WebAppIdentifier identifier, WebAppConfig entry, (string Kind, string Identifier, string BaseUrl)[] published)
     {
         ServiceCollection services = new ServiceCollection();
         services.AddSingleton<IResourceNodeSource>(new UiApplications([new(identifier.Identifier, entry)]));
@@ -124,11 +115,9 @@ public class UiConfigResolverKindTests(ITestOutputHelper output)
             .Trigger(new ResolvesAppStep(identifier)).Label("resolves")
             .Build();
 
-        ITimelineRunBuilder builder = timeline
+        return timeline
             .SetupRun(services.BuildServiceProvider(), output.WriteLine)
             .SetEnv(new PublishingEnvironment(published));
-
-        return await builder.RunAsync();
     }
 
     /// <summary>Stands in for whatever serves the application: it starts, then it knows its address.</summary>

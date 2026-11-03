@@ -23,10 +23,10 @@ public class ReadmeSamplesTests(SampleAppFixture fixture, ITestOutputHelper outp
                 .Label("cart")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiUrl("shop").Should().Contain("/products");
-        run.UiLooseMatches("shop").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiUrl("shop").Should().Contain("/products");
+            run.UiLooseMatches("shop").Should().HaveNoItems();
+        });
     }
 }

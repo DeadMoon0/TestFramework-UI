@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TestFramework.Core.Debugger;
 using TestFramework.Core.Steps;
 using TestFramework.Core.Steps.Options;
+using TestFramework.Core.Timelines.Builder.TimelineRunBuilder;
 using TestFramework.Core.Timelines;
 using TestFramework.UI.Browser.Configuration;
 using TestFramework.UI.Browser.Identifier;
@@ -33,9 +34,7 @@ public class CaptureOnRequestTests(SampleAppFixture fixture, ITestOutputHelper o
     [BrowserFact]
     public async Task AskingARunForALookPhotographsTheOpenPage()
     {
-        TimelineRun run = await RunAsync(holdForInspection: false);
-
-        run.EnsureRanToCompletion();
+        await Setup(holdForInspection: false).RunAsync();
 
         // Named for the application rather than for the moment, so repeated asks read as versions of
         // one page in the order they were made.
@@ -50,9 +49,7 @@ public class CaptureOnRequestTests(SampleAppFixture fixture, ITestOutputHelper o
         // asking would cost the run.
         string[] before = Widgets();
 
-        TimelineRun run = await RunAsync(holdForInspection: true);
-
-        run.EnsureRanToCompletion();
+        await Setup(holdForInspection: true).RunAsync();
 
         Assert.Equal(before.Length, Widgets().Length);
     }
@@ -65,13 +62,13 @@ public class CaptureOnRequestTests(SampleAppFixture fixture, ITestOutputHelper o
         Assert.Single(fixture.Services().GetServices<IWidgetCaptureSource>());
     }
 
-    private async Task<TimelineRun> RunAsync(bool holdForInspection)
+    private ITimelineRunBuilder Setup(bool holdForInspection)
     {
         Timeline timeline = Timeline.Create()
             .Trigger(new AsksForALookStep("shop", holdForInspection)).Label("look")
             .Build();
 
-        return await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        return timeline.SetupRun(fixture.Services(), output.WriteLine);
     }
 
     /// <summary>Every widget any run in this output has written, by file name.</summary>

@@ -73,11 +73,11 @@ Timeline timeline = Timeline.Create()
         .Label("cart")
     .Build();
 
-TimelineRun run = await timeline.SetupRun(config).RunAsync();
-
-run.EnsureRanToCompletion();
-run.UiUrl("shop").Should().Contain("/products");
-run.UiLooseMatches("shop").Should().HaveNoItems();
+await timeline.SetupRun(config).RunAsync(run =>
+{
+    run.UiUrl("shop").Should().Contain("/products");
+    run.UiLooseMatches("shop").Should().HaveNoItems();
+});
 ```
 
 The last line is the part no other browser tool offers: tolerance with an audit. A renamed control

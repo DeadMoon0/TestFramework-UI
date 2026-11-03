@@ -27,28 +27,27 @@ public class EffectiveBrowserTests(SampleAppFixture fixture, ITestOutputHelper o
             .Trigger(BrowserExt.Session("shop").Navigate("/orders")).Label("open")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            EffectiveSetting browser = Assert.Single(
+                run.EffectiveSettings.Snapshot(),
+                setting => setting.Name == "shop:Browser");
 
-        run.EnsureRanToCompletion();
+            Assert.Equal("TestFramework.UI.Browser", browser.Source);
+            Assert.False(string.IsNullOrWhiteSpace(browser.Value), "the run recorded an empty browser name");
 
-        EffectiveSetting browser = Assert.Single(
-            run.EffectiveSettings.Snapshot(),
-            setting => setting.Name == "shop:Browser");
+            // Whether the window was shown is the other half of "what proved this", and it defaults.
+            Assert.Contains(run.EffectiveSettings.Snapshot(), setting => setting.Name == "shop:Headless");
 
-        Assert.Equal("TestFramework.UI.Browser", browser.Source);
-        Assert.False(string.IsNullOrWhiteSpace(browser.Value), "the run recorded an empty browser name");
+            // And how much evidence was kept, so a run with no pictures says whether that was the policy.
+            EffectiveSetting widgets = Assert.Single(
+                run.EffectiveSettings.Snapshot(),
+                setting => setting.Name == "shop:WidgetCapture");
 
-        // Whether the window was shown is the other half of "what proved this", and it defaults.
-        Assert.Contains(run.EffectiveSettings.Snapshot(), setting => setting.Name == "shop:Headless");
+            Assert.Equal("OnFailure", widgets.Value);
 
-        // And how much evidence was kept, so a run with no pictures says whether that was the policy.
-        EffectiveSetting widgets = Assert.Single(
-            run.EffectiveSettings.Snapshot(),
-            setting => setting.Name == "shop:WidgetCapture");
-
-        Assert.Equal("OnFailure", widgets.Value);
-
-        output.WriteLine(string.Join(Environment.NewLine, run.EffectiveSettings.Snapshot()));
+            output.WriteLine(string.Join(Environment.NewLine, run.EffectiveSettings.Snapshot()));
+        });
     }
 
     [BrowserFact]
@@ -58,11 +57,10 @@ public class EffectiveBrowserTests(SampleAppFixture fixture, ITestOutputHelper o
             .Trigger(BrowserExt.Session("shop").Navigate("/orders")).Label("open")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        Assert.Throws<TestFramework.Core.Exceptions.FrameworkStateException>(
-            () => run.EffectiveSettings.Record("someone", "shop:Browser", "firefox"));
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            Assert.Throws<TestFramework.Core.Exceptions.FrameworkStateException>(
+                () => run.EffectiveSettings.Record("someone", "shop:Browser", "firefox"));
+        });
     }
 }

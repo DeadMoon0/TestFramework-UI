@@ -45,15 +45,15 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Page("shop").CompareStructure(Target.Section("Orders All"), OrderList)).Label("shape")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiDifferences("shape").Should().HaveNoItems();
 
-        run.EnsureRanToCompletion();
-        run.UiDifferences("shape").Should().HaveNoItems();
-
-        // The inspection is part of the session story too, not a thing that happened off to one side.
-        run.UiTrace("shop").Should().Match(
-            static entries => entries.Any(entry => entry.Action == "CompareStructure"),
-            "a recorded structure comparison");
+            // The inspection is part of the session story too, not a thing that happened off to one side.
+            run.UiTrace("shop").Should().Match(
+                static entries => entries.Any(entry => entry.Action == "CompareStructure"),
+                "a recorded structure comparison");
+        });
     }
 
     [BrowserFact]
@@ -69,9 +69,7 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
                     .Containing(x => x.AtLeast(2, "app-order-row")))).Label("rows")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
     }
 
     [BrowserFact]
@@ -88,10 +86,10 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
                     .Row("A-1002", "Rope", "3", Cell.Contains("9")))).Label("orders")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiDifferences("orders").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiDifferences("orders").Should().HaveNoItems();
+        });
     }
 
     [BrowserFact]
@@ -102,20 +100,19 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Page("shop").ReadTable(Target.Section("Orders All"), "orderRows")).Label("read")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // Keyed by column name, so this assertion survives a column being inserted.
+            run.UiColumn("read", "Order").Should().HaveItems();
+            run.UiTable("read").Should().Match(
+                static rows => rows.All(row => row["Order"].StartsWith("A-", StringComparison.Ordinal)),
+                "every row carrying an order number");
 
-        run.EnsureRanToCompletion();
-
-        // Keyed by column name, so this assertion survives a column being inserted.
-        run.UiColumn("read", "Order").Should().HaveItems();
-        run.UiTable("read").Should().Match(
-            static rows => rows.All(row => row["Order"].StartsWith("A-", StringComparison.Ordinal)),
-            "every row carrying an order number");
-
-        // And the rows are an ordinary variable, so a later step could take them further.
-        run.Variable<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyDictionary<string, string>>>("orderRows")
-            .Should()
-            .Exist();
+            // And the rows are an ordinary variable, so a later step could take them further.
+            run.Variable<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyDictionary<string, string>>>("orderRows")
+                .Should()
+                .Exist();
+        });
     }
 
     [BrowserFact]
@@ -133,23 +130,25 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
                     }))).Label("wrong")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiStructureMismatchException failure = Assert.IsType<UiStructureMismatchException>(
+                run.Step("wrong").LastResult.Exception);
 
-        UiStructureMismatchException failure = Assert.IsType<UiStructureMismatchException>(
-            run.Step("wrong").LastResult.Exception);
+            // Both problems are reported, each where it is.
+            Assert.Equal(2, failure.Differences.Count);
+            Assert.Contains(failure.Differences, difference => difference.Contains("app-pagination", StringComparison.Ordinal));
 
-        // Both problems are reported, each where it is.
-        Assert.Equal(2, failure.Differences.Count);
-        Assert.Contains(failure.Differences, difference => difference.Contains("app-pagination", StringComparison.Ordinal));
+            // What the page actually is, and the expectation that would have passed - in the form the test is
+            // written in, ready to read and paste.
+            Assert.Contains("app-order-row", failure.Actual, StringComparison.Ordinal);
+            Assert.NotNull(failure.SuggestedCode);
+            Assert.Contains("WebElementStructure", failure.SuggestedCode!, StringComparison.Ordinal);
+            Assert.Contains(".OneElement(\"app-order-list\")", failure.SuggestedCode!, StringComparison.Ordinal);
 
-        // What the page actually is, and the expectation that would have passed - in the form the test is
-        // written in, ready to read and paste.
-        Assert.Contains("app-order-row", failure.Actual, StringComparison.Ordinal);
-        Assert.NotNull(failure.SuggestedCode);
-        Assert.Contains("WebElementStructure", failure.SuggestedCode!, StringComparison.Ordinal);
-        Assert.Contains(".OneElement(\"app-order-list\")", failure.SuggestedCode!, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     [BrowserFact]
@@ -164,18 +163,20 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
                     .AllowExtraRows())).Label("wrong")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            UiStructureMismatchException failure = Assert.IsType<UiStructureMismatchException>(
+                run.Step("wrong").LastResult.Exception);
 
-        UiStructureMismatchException failure = Assert.IsType<UiStructureMismatchException>(
-            run.Step("wrong").LastResult.Exception);
+            // The row was found by its order number, so the difference is about the quantity - not about a
+            // missing row, which is what a positional comparison would have said.
+            string difference = Assert.Single(failure.Differences);
+            Assert.Contains("column 'Qty'", difference, StringComparison.Ordinal);
+            Assert.Contains("expected is '7', found '1'", difference, StringComparison.Ordinal);
 
-        // The row was found by its order number, so the difference is about the quantity - not about a
-        // missing row, which is what a positional comparison would have said.
-        string difference = Assert.Single(failure.Differences);
-        Assert.Contains("column 'Qty'", difference, StringComparison.Ordinal);
-        Assert.Contains("expected is '7', found '1'", difference, StringComparison.Ordinal);
-
-        output.WriteLine(failure.Message);
+            output.WriteLine(failure.Message);
+        });
     }
 
     /// <summary>
@@ -209,10 +210,10 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Page("shop").CompareStructure(Target.Section("Orders All"), AsSuggested)).Label("pasted")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
-
-        run.EnsureRanToCompletion();
-        run.UiDifferences("pasted").Should().HaveNoItems();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            run.UiDifferences("pasted").Should().HaveNoItems();
+        });
     }
 
     [BrowserFact]
@@ -223,22 +224,21 @@ public class StructureTests(SampleAppFixture fixture, ITestOutputHelper output)
             .Trigger(BrowserExt.Page("shop").CaptureStructure(Target.Section("Orders All"), "orderListShape")).Label("capture")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync();
+        await timeline.SetupRun(fixture.Services(), output.WriteLine).RunAsync(run =>
+        {
+            // An ordinary variable, which is what the framework's value comparison sees: a later run of the same
+            // test gets told when this changed, without anybody having written the shape down.
+            run.Variable<string>("orderListShape").Should().Exist().Contain("app-order-row");
 
-        run.EnsureRanToCompletion();
+            // And it carries no framework noise, no styling and no transport bookkeeping, so a rebuild, a
+            // restyle or a re-render does not read as drift. Each of these leaked at some point while this was
+            // being built, and each one would have made the comparison worthless.
+            run.UiCapturedStructure("capture").Should().NotContain("_ngcontent");
+            run.UiCapturedStructure("capture").Should().NotContain("_nghost");
+            run.UiCapturedStructure("capture").Should().NotContain("class=");
+            run.UiCapturedStructure("capture").Should().NotContain("$id");
 
-        // An ordinary variable, which is what the framework's value comparison sees: a later run of the same
-        // test gets told when this changed, without anybody having written the shape down.
-        run.Variable<string>("orderListShape").Should().Exist().Contain("app-order-row");
-
-        // And it carries no framework noise, no styling and no transport bookkeeping, so a rebuild, a
-        // restyle or a re-render does not read as drift. Each of these leaked at some point while this was
-        // being built, and each one would have made the comparison worthless.
-        run.UiCapturedStructure("capture").Should().NotContain("_ngcontent");
-        run.UiCapturedStructure("capture").Should().NotContain("_nghost");
-        run.UiCapturedStructure("capture").Should().NotContain("class=");
-        run.UiCapturedStructure("capture").Should().NotContain("$id");
-
-        output.WriteLine(run.Step("capture").UiCapture().Structure);
+            output.WriteLine(run.Step("capture").UiCapture().Structure);
+        });
     }
 }

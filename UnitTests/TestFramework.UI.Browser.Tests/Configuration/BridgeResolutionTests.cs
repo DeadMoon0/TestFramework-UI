@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TestFramework.Core.Exceptions;
 using TestFramework.Core.Steps;
 using TestFramework.Core.Steps.Options;
+using TestFramework.Core.Timelines.Builder.TimelineRunBuilder;
 using TestFramework.Core.Timelines;
 using TestFramework.Core.Environment.Graph;
 using TestFramework.UI.Browser.Configuration;
@@ -46,27 +47,25 @@ public class BridgeResolutionTests(ITestOutputHelper output)
     [Fact]
     public async Task OwnIdentifierResolvesFromTheSiteSectionWithNoBridgingCall()
     {
-        TimelineRun run = await Run(
+        await Run(
             new WebAppIdentifier("shop"),
             new WebAppConfig { Browser = "chromium" },
-            ("Site:shop:BaseUrl", "http://localhost:39001/"));
-
-        run.EnsureRanToCompletion();
-
-        Assert.Equal("http://localhost:39001/", run.VariableStore.GetVariable<string>("address"));
+            ("Site:shop:BaseUrl", "http://localhost:39001/")).RunAsync(run =>
+            {
+                Assert.Equal("http://localhost:39001/", run.VariableStore.GetVariable<string>("address"));
+            });
     }
 
     [Fact]
     public async Task AnExplicitBaseUrlAlwaysWins()
     {
-        TimelineRun run = await Run(
+        await Run(
             new WebAppIdentifier("shop"),
             new WebAppConfig { Browser = "chromium", BaseUrl = "https://deployed.example/" },
-            ("Site:shop:BaseUrl", "http://localhost:39001/"));
-
-        run.EnsureRanToCompletion();
-
-        Assert.Equal("https://deployed.example/", run.VariableStore.GetVariable<string>("address"));
+            ("Site:shop:BaseUrl", "http://localhost:39001/")).RunAsync(run =>
+            {
+                Assert.Equal("https://deployed.example/", run.VariableStore.GetVariable<string>("address"));
+            });
     }
 
     [Fact]
@@ -74,23 +73,23 @@ public class BridgeResolutionTests(ITestOutputHelper output)
     {
         // A bridge puts a kind on the requirement, which is the whole reason it takes one rather than a bare
         // name - and it is the only thing that can tell these two entries apart.
-        TimelineRun viaSite = await Run(
+        await Run(
             new WebAppIdentifier("shop").BridgedTo(new EnvironmentRequirement(WebResourceKinds.Site, "shop")),
             new WebAppConfig { Browser = "chromium" },
             ("Site:shop:BaseUrl", "http://site/"),
-            ("Api:shop:BaseUrl", "http://api/"));
+            ("Api:shop:BaseUrl", "http://api/")).RunAsync(viaSite =>
+            {
+                Assert.Equal("http://site/", viaSite.VariableStore.GetVariable<string>("address"));
+            });
 
-        TimelineRun viaApi = await Run(
+        await Run(
             new WebAppIdentifier("shop").BridgedTo(new EnvironmentRequirement(WebResourceKinds.RestApi, "shop")),
             new WebAppConfig { Browser = "chromium" },
             ("Site:shop:BaseUrl", "http://site/"),
-            ("Api:shop:BaseUrl", "http://api/"));
-
-        viaSite.EnsureRanToCompletion();
-        viaApi.EnsureRanToCompletion();
-
-        Assert.Equal("http://site/", viaSite.VariableStore.GetVariable<string>("address"));
-        Assert.Equal("http://api/", viaApi.VariableStore.GetVariable<string>("address"));
+            ("Api:shop:BaseUrl", "http://api/")).RunAsync(viaApi =>
+            {
+                Assert.Equal("http://api/", viaApi.VariableStore.GetVariable<string>("address"));
+            });
     }
 
     [Fact]
@@ -99,13 +98,11 @@ public class BridgeResolutionTests(ITestOutputHelper output)
         // New, and the reason the two behaviour changes were worth taking: the old bridge asked its sources
         // in registration order, so which application a browser opened depended on which package registered
         // first. Ambiguity is now a sentence naming both candidates.
-        TimelineRun run = await Run(
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => Run(
             new WebAppIdentifier("shop"),
             new WebAppConfig { Browser = "chromium" },
             ("Site:shop:BaseUrl", "http://site/"),
-            ("Api:shop:BaseUrl", "http://api/"));
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+            ("Api:shop:BaseUrl", "http://api/")).RunAsync());
 
         Assert.Contains(WebResourceKinds.Site, failure.ToString(), StringComparison.Ordinal);
         Assert.Contains(WebResourceKinds.RestApi, failure.ToString(), StringComparison.Ordinal);
@@ -114,14 +111,13 @@ public class BridgeResolutionTests(ITestOutputHelper output)
     [Fact]
     public async Task BaseUrlFromResolvesADifferentlyNamedSite()
     {
-        TimelineRun run = await Run(
+        await Run(
             new WebAppIdentifier("shop"),
             new WebAppConfig { Browser = "chromium", BaseUrlFrom = "shop-ui" },
-            ("Site:shop-ui:BaseUrl", "http://localhost:39001/"));
-
-        run.EnsureRanToCompletion();
-
-        Assert.Equal("http://localhost:39001/", run.VariableStore.GetVariable<string>("address"));
+            ("Site:shop-ui:BaseUrl", "http://localhost:39001/")).RunAsync(run =>
+            {
+                Assert.Equal("http://localhost:39001/", run.VariableStore.GetVariable<string>("address"));
+            });
     }
 
     [Fact]
@@ -130,27 +126,24 @@ public class BridgeResolutionTests(ITestOutputHelper output)
         // Named for what it does rather than for a store it reads. Neither of these two members ever
         // restricted the search to a kind - only a bridged requirement does that - so the old name promised
         // something the code did not deliver; see the debt ledger.
-        TimelineRun run = await Run(
+        await Run(
             new WebAppIdentifier("shop"),
             new WebAppConfig { Browser = "chromium", BaseUrlFrom = "shop-api" },
-            ("Api:shop-api:BaseUrl", "http://api/"));
-
-        run.EnsureRanToCompletion();
-
-        Assert.Equal("http://api/", run.VariableStore.GetVariable<string>("address"));
+            ("Api:shop-api:BaseUrl", "http://api/")).RunAsync(run =>
+            {
+                Assert.Equal("http://api/", run.VariableStore.GetVariable<string>("address"));
+            });
     }
 
     [Fact]
     public async Task NothingAnsweringFailsWithTheAddressError()
     {
-        TimelineRun run = await Run(new WebAppIdentifier("shop"), new WebAppConfig { Browser = "chromium" });
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => Run(new WebAppIdentifier("shop"), new WebAppConfig { Browser = "chromium" }).RunAsync());
 
         Assert.Contains("has no address", failure.ToString(), StringComparison.Ordinal);
     }
 
-    private async Task<TimelineRun> Run(WebAppIdentifier app, WebAppConfig entry, params (string Key, string Value)[] configured)
+    private ITimelineRunBuilder Run(WebAppIdentifier app, WebAppConfig entry, params (string Key, string Value)[] configured)
     {
         List<KeyValuePair<string, string?>> entries = [];
 
@@ -172,7 +165,7 @@ public class BridgeResolutionTests(ITestOutputHelper output)
             .Trigger(new ResolvesAppStep(app)).Label("resolves")
             .Build();
 
-        return await timeline.SetupRun(services.BuildServiceProvider(), output.WriteLine).RunAsync();
+        return timeline.SetupRun(services.BuildServiceProvider(), output.WriteLine);
     }
 
     /// <summary>Resolves the application the way every browser step now does.</summary>
