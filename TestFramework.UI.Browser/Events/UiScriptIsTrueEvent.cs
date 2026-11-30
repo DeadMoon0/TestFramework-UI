@@ -55,10 +55,7 @@ public sealed class UiScriptIsTrueEvent : UiEvent<UiScriptIsTrueEvent>
     {
         foreach ((string _, VariableReference<string> argument) in this.script.Arguments)
         {
-            if (argument.Identifier is { } identifier)
-            {
-                contract.Input(identifier, typeof(string));
-            }
+            contract.Input(argument);
         }
     }
 

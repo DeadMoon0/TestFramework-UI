@@ -70,10 +70,7 @@ public sealed class UiUrlMatchesEvent : UiEvent<UiUrlMatchesEvent>
     /// <inheritdoc />
     private protected override void DeclareOwnIO(StepIOContract contract)
     {
-        if (this.pattern.Identifier is { } identifier)
-        {
-            contract.Input(identifier, typeof(string));
-        }
+        contract.Input(this.pattern);
     }
 
     /// <inheritdoc />

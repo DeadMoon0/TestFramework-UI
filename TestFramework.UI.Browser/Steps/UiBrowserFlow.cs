@@ -456,19 +456,13 @@ public sealed class UiBrowserFlow : Step<UiFlowResultContext>, IHasEnvironmentRe
 
         foreach (UiActionSpec action in this.actions)
         {
-            if (action.Value?.Identifier is { } identifier)
-            {
-                contract.Input(identifier, typeof(string));
-            }
+            contract.Input(action.Value);
 
             foreach ((string _, VariableReference<string> argument) in action.Script?.Arguments ?? [])
             {
-                if (argument.Identifier is { } argumentIdentifier)
-                {
-                    // A script's dependencies are step inputs like any other verb's, so the planner sees
-                    // them and a typo fails before a browser starts.
-                    contract.Input(argumentIdentifier, typeof(string));
-                }
+                // A script's dependencies are step inputs like any other verb's, so the planner sees
+                // them and a typo fails before a browser starts.
+                contract.Input(argument);
             }
 
             if (action.Kind == UiActionKind.Evaluate && action.CaptureName is { } evaluated)

@@ -136,10 +136,7 @@ public abstract class UiEvent<TEvent> : SequentialEvent<TEvent, UiWaitResultCont
     {
         ArgumentNullException.ThrowIfNull(contract);
 
-        if (this.pollDelay.Identifier is { } delayIdentifier)
-        {
-            contract.Input(delayIdentifier, typeof(TimeSpan));
-        }
+        contract.Input(this.pollDelay);
 
         this.DeclareOwnIO(contract);
 
